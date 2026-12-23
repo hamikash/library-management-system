@@ -8,7 +8,7 @@ import {
   Pencil, BookMarked
 } from 'lucide-react'
 
-const API = ''
+const API = 'https://library-management-api-t7ep.onrender.com/docs'
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
@@ -114,7 +114,7 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Need a hand?</strong><p>Manage your library with confidence.</p><a href="http://127.0.0.1:8000/docs" target="_blank" rel="noreferrer">Explore API docs <ArrowUpRight size={13}/></a></div>
+          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Need a hand?</strong><p>Manage your library with confidence.</p><a href="https://library-management-api-t7ep.onrender.com/docs" target="_blank" rel="noreferrer">Explore API docs <ArrowUpRight size={13}/></a></div>
           <div className="profile-row"><div className="avatar avatar-dark">L</div><div className="profile-info"><strong>Library Admin</strong><span>Administrator</span></div><MoreHorizontal size={18} className="profile-more"/></div>
         </div>
       </aside>
