@@ -8,7 +8,7 @@ import {
   Pencil, BookMarked
 } from 'lucide-react'
 
-const API = 'https://library-management-api-t7ep.onrender.com/docs'
+const API = 'https://library-management-api-t7ep.onrender.com'
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
