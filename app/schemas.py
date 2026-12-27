@@ -1,6 +1,14 @@
 from pydantic import BaseModel, Field, field_validator
 
 
+class UserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+    password: str = Field(min_length=8, max_length=128)
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
 class BookCreate(BaseModel):
     isbn: str
     title: str = Field(min_length=1, max_length=150)

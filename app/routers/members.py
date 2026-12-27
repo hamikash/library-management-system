@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.database import get_db
 from app.schemas import MemberCreate
+from app.security import get_current_user
 
-router = APIRouter(prefix="/members", tags=["Members"])
+router = APIRouter(prefix="/members", tags=["Members"], dependencies=[Depends(get_current_user)])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

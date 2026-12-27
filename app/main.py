@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import initialize_database
-from app.routers import books, members, loans
+from app.routers import books, members, loans, auth
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.add_middleware(
 app.include_router(books.router)
 app.include_router(members.router)
 app.include_router(loans.router)
+app.include_router(auth.router)
 
 
 @app.get("/", tags=["Home"])
@@ -48,3 +49,4 @@ def home():
         "message": "Welcome to the Library Management System",
         "docs": "/docs",
     }
+

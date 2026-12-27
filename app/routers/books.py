@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.database import get_db
 from app.schemas import BookCreate, BookUpdate
+from app.security import get_current_user
 
-router = APIRouter(prefix="/books", tags=["Books"])
+router = APIRouter(prefix="/books", tags=["Books"], dependencies=[Depends(get_current_user)])
 
 
 def book_query(db, isbn=None):

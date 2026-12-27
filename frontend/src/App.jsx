@@ -11,16 +11,30 @@ import {
 const API = 'https://library-management-api-t7ep.onrender.com'
 
 async function request(path, options = {}) {
+  const token = localStorage.getItem('access_token')
+
   const response = await fetch(`${API}${path}`, {
     ...options,
-    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   })
-  const data = response.status === 204 ? null : await response.json().catch(() => null)
+
+  const data = response.status === 204
+    ? null
+    : await response.json().catch(() => null)
+
   if (!response.ok) {
     const detail = data?.detail
-    const message = Array.isArray(detail) ? detail.map((item) => item.msg).join(', ') : detail
+    const message = Array.isArray(detail)
+      ? detail.map((item) => item.msg).join(', ')
+      : detail
+
     throw new Error(message || `Request failed (${response.status})`)
   }
+
   return data
 }
 
@@ -31,6 +45,9 @@ const formatDate = (value) => {
 }
 
 function App() {
+  const [token, setToken] = useState(
+  () => localStorage.getItem('access_token'))
+  const [authChecking, setAuthChecking] = useState(true)
   const [page, setPage] = useState('Overview')
   const [books, setBooks] = useState([])
   const [members, setMembers] = useState([])
@@ -64,7 +81,43 @@ function App() {
     }
   }, [])
 
-  useEffect(() => { loadData() }, [loadData])
+ useEffect(() => {
+  let cancelled = false
+
+  async function initialize() {
+    if (!token) {
+      setLoading(false)
+      setAuthChecking(false)
+      return
+    }
+
+    try {
+      await request('/auth/me')
+
+      if (!cancelled) {
+        setAuthChecking(false)
+        await loadData()
+      }
+    } catch (err) {
+      if (!cancelled) {
+  localStorage.removeItem('access_token')
+  }
+
+      if (!cancelled) {
+        setToken(null)
+        setLoading(false)
+        setAuthChecking(false)
+        setError('')
+      }
+    }
+  }
+
+  initialize()
+
+  return () => {
+    cancelled = true
+  }
+}, [token, loadData])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(null), 3600)
@@ -96,7 +149,32 @@ function App() {
   ]
 
   const changePage = (next) => { setPage(next); setSearch(''); setMobileNav(false) }
+  const handleLogin = (accessToken) => {
+  localStorage.setItem('access_token', accessToken)
+  setAuthChecking(true)
+  setToken(accessToken)
+  setError('')
+}
 
+const handleLogout = () => {
+  localStorage.removeItem('access_token')
+  setToken(null)
+  setAuthChecking(false)
+  setBooks([])
+  setMembers([])
+  setActiveLoans([])
+  setAllLoans([])
+  setPage('Overview')
+  setError('')
+  setLoading(false)
+}
+if (authChecking) {
+  return <LoadingState />
+}
+
+if (!token) {
+  return <AuthPage onLogin={handleLogin} />
+}
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -123,7 +201,30 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div></div>
-          <div className="topbar-actions"><div className="system-status"><span className="status-dot"/> System operational</div><button className={`icon-button refresh-button ${refreshing ? 'spinning' : ''}`} onClick={() => loadData(true)} aria-label="Refresh data"><RefreshCw size={17}/></button><div className="top-avatar">LA</div></div>
+         <div className="topbar-actions">
+           <div className="system-status">
+            <span className="status-dot"/> System operational
+           </div>
+
+          <button
+            className={`icon-button refresh-button ${refreshing ? 'spinning' : ''}`}
+            onClick={() => loadData(true)}
+            aria-label="Refresh data"
+  >
+           <RefreshCw size={17}/>
+          </button>
+
+          <button
+            className="icon-button"
+            onClick={handleLogout}
+            title="Log out"
+            aria-label="Log out"
+  >
+            <LogOut size={17}/>
+          </button>
+
+          <div className="top-avatar">LA</div>
+          </div>
         </header>
 
         <div className="content-wrap">
@@ -145,6 +246,147 @@ function App() {
   )
 }
 
+function AuthPage({ onLogin }) {
+  const [mode, setMode] = useState('login')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const isRegister = mode === 'register'
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+    setBusy(true)
+
+    try {
+      const data = await request(
+        isRegister ? '/auth/register' : '/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        }
+      )
+
+      if (isRegister) {
+        setMode('login')
+        setPassword('')
+        setSuccess('Account created successfully. Please log in.')
+      } else {
+        if (!data?.access_token) {
+          throw new Error('The server did not return an access token.')
+        }
+
+        onLogin(data.access_token)
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <div className="brand-mark">
+            <Library size={22}/>
+          </div>
+          <div>
+            <div className="brand-name">page<span>&</span>co.</div>
+            <div className="brand-caption">LIBRARY MANAGER</div>
+          </div>
+        </div>
+
+        <div className="auth-heading">
+          <h1>{isRegister ? 'Create an account' : 'Welcome back'}</h1>
+          <p>
+            {isRegister
+              ? 'Register to access your library dashboard.'
+              : 'Log in to manage your library.'}
+          </p>
+        </div>
+
+        <form className="auth-form" onSubmit={submit}>
+          <label className="field-label">
+            Username
+            <input
+              type="text"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              placeholder="Enter your username"
+              minLength={3}
+              maxLength={50}
+              autoComplete="username"
+              required
+            />
+          </label>
+
+          <label className="field-label">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter your password"
+              minLength={isRegister ? 8 : undefined}
+              maxLength={128}
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              required
+            />
+          </label>
+
+          {error && (
+            <div className="form-error">
+              <AlertCircle size={16}/>
+              {error}
+            </div>
+          )}
+
+          {success && (
+            <div className="auth-success">
+              <CheckCircle2 size={16}/>
+              {success}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="button button-primary auth-submit"
+            disabled={busy}
+          >
+            {busy
+              ? 'Please wait...'
+              : isRegister
+                ? 'Create account'
+                : 'Log in'}
+          </button>
+        </form>
+
+        <div className="auth-switch">
+          {isRegister
+            ? 'Already have an account?'
+            : "Don't have an account?"}
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode(isRegister ? 'login' : 'register')
+              setError('')
+              setSuccess('')
+            }}
+          >
+            {isRegister ? 'Log in' : 'Register'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>
 }
